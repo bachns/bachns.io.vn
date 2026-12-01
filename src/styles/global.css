@@ -306,4 +306,4 @@ footer .container { display: flex; justify-content: center; text-align: center; 
 /* comments (giscus) */
 .comments { margin: 10px 0 64px; }
 .comments-note { margin: 0 0 16px; color: var(--ink-faint); font: 12.5px/1.6 var(--mono); }
-.comments .giscus, .comments .giscus-frame { width: 100%; border: 0; color-scheme: dark; }
+.comments .giscus, .comments .giscus-frame { width: 100%; border: 0; color-scheme: light dark; background: transparent; }
