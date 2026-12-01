@@ -1,5 +1,5 @@
 ---
-title: "Hàm băm mật mã (Cryptographic Hash Functions): Nguyên lý và ứng dụng thực tế"
+title: "Hàm băm mật mã: Nguyên lý và ứng dụng"
 description: "Tổng quan về hàm băm mật mã: 3 tính chất bảo mật cốt lõi, so sánh MD5, SHA-1, SHA-2, SHA-3, BLAKE3, các ứng dụng thực tế trong PKI, HMAC, lưu mật khẩu và những lỗi phổ biến cần tránh."
 date: 2026-12-01
 category: cryptography
