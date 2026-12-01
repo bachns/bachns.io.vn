@@ -1,0 +1,47 @@
+---
+export interface TocHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+interface Props {
+  headings: TocHeading[];
+  variant: 'sidebar' | 'mobile';
+}
+const { headings, variant } = Astro.props;
+---
+{variant === 'sidebar' ? (
+  <aside class="toc-sidebar" aria-label="Table of contents">
+    <nav class="toc-card">
+      <div class="toc-head">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+        <span>On this page</span>
+      </div>
+      <ol class="toc-list">
+        {headings.map((h) => (
+          <li class:list={[`d${h.depth}`]}>
+            <a href={`#${h.slug}`} data-toc-link={h.slug}>{h.text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  </aside>
+) : (
+  <details class="toc-mobile">
+    <summary class="toc-head">
+      <span class="toc-title">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+        <span>On this page</span>
+        <small>{headings.length}</small>
+      </span>
+      <svg class="i toc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <ol class="toc-list">
+      {headings.map((h) => (
+        <li class:list={[`d${h.depth}`]}>
+          <a href={`#${h.slug}`} data-toc-link={h.slug}>{h.text}</a>
+        </li>
+      ))}
+    </ol>
+  </details>
+)}
