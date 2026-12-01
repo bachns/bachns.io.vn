@@ -18,7 +18,7 @@ const count = (k: string) => posts.filter((p) => p.data.category === k).length;
           <a class="btn" href="/blog/">Read the blog</a>
           <a class="btn ghost" href="/about/">About me</a>
         </div>
-        <div class="status"><span><i class="dot"></i>online</span><span><b>{posts.length}</b> posts</span><span><b>{Object.keys(CATEGORIES).length}</b> topics</span><span>📍 {SITE.location}</span></div>
+        <div class="status"><span><i class="dot"></i>online</span><span><b>{posts.length}</b> posts</span><span><b>{Object.keys(CATEGORIES).length}</b> topics</span><span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> {SITE.location}</span></div>
       </div>
       <div class="hero-photo">
         <div class="avatar-wrap">

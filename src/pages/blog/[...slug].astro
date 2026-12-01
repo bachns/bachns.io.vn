@@ -40,7 +40,11 @@ const c = CATEGORIES[post.data.category];
   </div>
   <script is:inline>
     const bar = document.getElementById('progress');
-    addEventListener('scroll', () => { const h = document.documentElement; bar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; }, { passive: true });
+    addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      bar.style.width = (max > 0 ? Math.min(100, (h.scrollTop / max) * 100) : 0) + '%';
+    }, { passive: true });
     document.querySelectorAll('.prose pre').forEach((pre) => {
       const lang = (pre.dataset.lang || 'text').replace('plaintext', 'text');
       const frame = document.createElement('div'); frame.className = 'codeblock';
@@ -58,8 +62,15 @@ const c = CATEGORIES[post.data.category];
     if (tocLinks.length) {
       const ids = [...new Set(tocLinks.map((a) => a.dataset.tocLink))];
       const heads = ids.map((id) => document.getElementById(id)).filter(Boolean);
+      let activeId = '';
       const setActive = (id) => {
-        tocLinks.forEach((a) => a.classList.toggle('active', a.dataset.tocLink === id));
+        if (id === activeId) return;
+        activeId = id;
+        tocLinks.forEach((a) => {
+          const on = a.dataset.tocLink === id;
+          a.classList.toggle('active', on);
+          if (on && a.closest('.toc-sidebar')) a.scrollIntoView({ block: 'nearest' });
+        });
       };
       const updateActive = () => {
         let current = heads[0]?.id;
