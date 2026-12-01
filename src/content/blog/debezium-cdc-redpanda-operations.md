@@ -74,7 +74,9 @@ db.createUser({
 
 ## 2. Deploying Debezium Kafka Connect with Redpanda
 
-Debezium runs on top of the **Kafka Connect** framework. Since Redpanda speaks the native Kafka wire protocol, Debezium connects to it directly with zero extra bridges.
+Debezium runs on top of the **Kafka Connect** framework. Since Redpanda speaks the native Kafka wire protocol, Debezium connects to it directly with zero extra bridges. You can deploy Kafka Connect either in containers (Docker Compose) or directly on Linux VMs / bare-metal servers using the Apache Kafka `.tgz` binary and `systemd`.
+
+### Option A: Docker Compose (Quick Start / Containerized)
 
 ```yaml
 # docker-compose.yml
@@ -133,6 +135,99 @@ Start the stack and verify that Kafka Connect is healthy and lists the MariaDB, 
 
 ```bash
 docker compose up -d
+curl -s http://localhost:8083/connector-plugins | jq '.[].class'
+```
+
+### Option B: Bare-Metal / VM Deployment (`kafka_*.tgz` + `systemd`)
+
+For traditional Linux servers (RHEL/Rocky or Debian/Ubuntu), air-gapped networks, or Ansible-managed fleets, you can run Kafka Connect natively with `systemd`. When Redpanda is your broker, you **do not start a Kafka broker** (`kafka-server-start.sh`); you only extract the official Apache Kafka `.tgz` tarball for its `connect-distributed.sh` runtime and load the Debezium plugin archives into `plugin.path`.
+
+**Step 1 - Install Java 17+ and extract Kafka Connect + Debezium plugins:**
+
+```bash
+# Install OpenJDK 17 (RHEL/Rocky: dnf install -y java-17-openjdk-headless)
+sudo apt-get update && sudo apt-get install -y openjdk-17-jre-headless jq curl
+
+# Create a dedicated system user and directories
+sudo useradd -r -s /sbin/nologin kafka
+sudo mkdir -p /opt/kafka /opt/kafka/plugins
+
+# Download and extract Apache Kafka binary (adjust version as needed)
+cd /tmp
+curl -fLO https://downloads.apache.org/kafka/4.0.0/kafka_2.13-4.0.0.tgz
+sudo tar -xzf kafka_2.13-4.0.0.tgz -C /opt/kafka --strip-components=1
+
+# Download and extract Debezium connector plugins into /opt/kafka/plugins
+DEBEZIUM_VER="3.0.8.Final"
+for db in mariadb mysql mongodb; do
+  curl -fLO "https://repo1.maven.org/maven2/io/debezium/debezium-connector-${db}/${DEBEZIUM_VER}/debezium-connector-${db}-${DEBEZIUM_VER}-plugin.tar.gz"
+  sudo tar -xzf "debezium-connector-${db}-${DEBEZIUM_VER}-plugin.tar.gz" -C /opt/kafka/plugins/
+done
+
+sudo chown -R kafka:kafka /opt/kafka
+```
+
+**Step 2 - Configure `/opt/kafka/config/connect-distributed.properties`:**
+
+Point `bootstrap.servers` to your Redpanda cluster and `plugin.path` to `/opt/kafka/plugins`:
+
+```ini
+# /opt/kafka/config/connect-distributed.properties
+bootstrap.servers=10.0.1.30:9092,10.0.1.31:9092,10.0.1.32:9092
+group.id=debezium-cdc-cluster
+
+key.converter=org.apache.kafka.connect.json.JsonConverter
+value.converter=org.apache.kafka.connect.json.JsonConverter
+key.converter.schemas.enable=false
+value.converter.schemas.enable=false
+
+offset.storage.topic=connect_offsets
+offset.storage.replication.factor=3
+config.storage.topic=connect_configs
+config.storage.replication.factor=3
+status.storage.topic=connect_statuses
+status.storage.replication.factor=3
+
+rest.advertised.host.name=10.0.1.40
+plugin.path=/opt/kafka/plugins
+```
+
+*(For a single-node Redpanda setup, set the three `*.replication.factor` properties to `1`).*
+
+**Step 3 - Create the `systemd` unit and start the service:**
+
+```ini
+# /etc/systemd/system/kafka-connect.service
+[Unit]
+Description=Apache Kafka Connect Distributed (Debezium CDC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kafka
+Group=kafka
+Environment="KAFKA_HEAP_OPTS=-Xms1G -Xmx2G"
+ExecStart=/opt/kafka/bin/connect-distributed.sh /opt/kafka/config/connect-distributed.properties
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable, start, and verify that all three Debezium plugins are registered on port `8083`:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now kafka-connect
+sudo systemctl status kafka-connect --no-pager
+
+# Follow live worker logs
+sudo journalctl -u kafka-connect -f
+
+# Verify loaded Debezium plugins
 curl -s http://localhost:8083/connector-plugins | jq '.[].class'
 ```
 
