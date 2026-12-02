@@ -35,7 +35,7 @@ const c = CATEGORIES[post.data.category];
         {older ? <a href={`/blog/${older.id}/`}><small>← Older post</small>{older.data.title}</a> : <span></span>}
         {newer ? <a class="next" href={`/blog/${newer.id}/`}><small>Newer post →</small>{newer.data.title}</a> : <span></span>}
       </nav>
-      <Comments />
+      <Comments lang={post.data.lang} />
     </div>
     {hasToc && <TableOfContents headings={toc} variant="sidebar" />}
   </div>

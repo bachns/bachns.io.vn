@@ -1,5 +1,6 @@
 ---
-import { GISCUS } from '../lib/site';
+import { GISCUS, type LangKey } from '../lib/site';
+const { lang = 'en' } = Astro.props as { lang?: LangKey };
 const enabled = Boolean(GISCUS.repoId && GISCUS.categoryId);
 ---
 {enabled && (
@@ -19,7 +20,7 @@ const enabled = Boolean(GISCUS.repoId && GISCUS.categoryId);
       data-emit-metadata="0"
       data-input-position="top"
       data-theme="transparent_dark"
-      data-lang="en"
+      data-lang={lang}
       data-loading="lazy"
       crossorigin="anonymous"
       async

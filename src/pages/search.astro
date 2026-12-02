@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import { CATEGORIES, fmtDate, getPosts } from '../lib/site';
+import { CATEGORIES, LANGS, fmtDate, getPosts } from '../lib/site';
 const index = (await getPosts()).map((p) => ({
   url: `/blog/${p.id}/`, title: p.data.title, desc: p.data.description, tags: p.data.tags,
   cat: CATEGORIES[p.data.category].name, date: fmtDate(p.data.date),
+  lang: p.data.lang, langShort: LANGS[p.data.lang].short,
 }));
 ---
 <Base title="Search">
@@ -19,7 +20,7 @@ const index = (await getPosts()).map((p) => ({
     function run() {
       const terms = norm(q.value).split(/\s+/).filter(Boolean);
       const hits = terms.length ? index.filter((p) => { const h = norm([p.title, p.desc, p.cat, p.tags.join(' ')].join(' ')); return terms.every((t) => h.includes(t)); }) : [];
-      out.innerHTML = hits.map((p) => `<article class="card"><div class="meta"><span class="badge">${esc(p.cat)}</span><span>${p.date}</span></div><h3><a href="${p.url}">${esc(p.title)}</a></h3><p>${esc(p.desc)}</p></article>`).join('')
+      out.innerHTML = hits.map((p) => `<article class="card" lang="${p.lang}"><div class="meta"><span class="badge">${esc(p.cat)}</span><a class="lang-badge" href="/blog/lang/${p.lang}/" lang="en">${p.langShort}</a><span>${esc(p.date)}</span></div><h3><a href="${p.url}">${esc(p.title)}</a></h3><p>${esc(p.desc)}</p></article>`).join('')
         || (terms.length ? '<p>No results found.</p>' : '');
     }
     q.addEventListener('input', run);
