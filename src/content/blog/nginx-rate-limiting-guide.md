@@ -1,6 +1,6 @@
 ---
-title: "Hướng dẫn cấu hình Rate Limiting trong NGINX cho người mới"
-description: "Giải thích dễ hiểu về thuật toán Leaky Bucket, limit_req, burst, nodelay/delay, limit_conn, mã lỗi 429 kèm công thức Định luật Little giúp ước lượng nhanh các tham số thực tế."
+title: "Cấu hình Rate Limiting trong NGINX"
+description: "Giải thích dễ hiểu về thuật toán Leaky Bucket, limit_req, burst, nodelay/delay, limit_conn, mã lỗi 429 kèm công thức để ước lượng nhanh các tham số thực tế."
 date: 2026-12-02
 category: sysadmin
 tags: [nginx, rate-limiting, sysadmin, security, performance]
@@ -9,7 +9,7 @@ draft: false
 
 Khi đưa một API hoặc website lên internet, hệ thống luôn đứng trước nguy cơ bị spam request, brute-force đăng nhập hoặc một client lỗi gửi hàng nghìn yêu cầu mỗi giây làm sập backend. **Rate Limiting** trong NGINX là lớp bảo vệ tuyến đầu cực nhẹ, giúp kiểm soát lưu lượng ngay tại reverse proxy trước khi request kịp chạm tới máy chủ ứng dụng hay cơ sở dữ liệu.
 
-Bài viết này giải thích từng khái niệm cốt lõi cho người mới, hướng dẫn cách ước lượng con số cấu hình bằng **Định luật Little**, và trình bày một tệp cấu hình đa tầng hoàn chỉnh dùng được ngay trong thực tế.
+Bài viết này giải thích từng khái niệm cốt lõi, hướng dẫn cách ước lượng con số cấu hình bằng **Định luật Little**, và trình bày một tệp cấu hình đa tầng hoàn chỉnh dùng được ngay trong thực tế.
 
 ## 1. Rate Limiting trong NGINX hoạt động như thế nào?
 
