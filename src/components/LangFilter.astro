@@ -1,0 +1,20 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { LANGS, type LangKey } from '../lib/site';
+interface Props { posts: CollectionEntry<'blog'>[]; active?: LangKey; }
+const { posts, active } = Astro.props;
+const items = [
+  { href: '/blog/', label: 'All', lang: 'en', count: posts.length, on: !active },
+  ...(Object.keys(LANGS) as LangKey[]).map((k) => ({
+    href: `/blog/lang/${k}/`, label: LANGS[k].name, lang: k,
+    count: posts.filter((p) => p.data.lang === k).length, on: active === k,
+  })),
+];
+---
+<nav class="lang-filter" aria-label="Filter posts by language">
+  {items.map((i) => (
+    <a href={i.href} class:list={{ on: i.on }} aria-current={i.on ? 'page' : undefined}>
+      <span lang={i.lang}>{i.label}</span><b>{i.count}</b>
+    </a>
+  ))}
+</nav>

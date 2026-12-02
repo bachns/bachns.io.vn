@@ -36,6 +36,12 @@ export const CATEGORIES = {
   'cryptography':  { name: 'Cryptography',  icon: icon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'), desc: 'Cryptographic primitives, protocols, hash functions, PKI and real-world applications.' },
   'tech':          { name: 'Tech',          icon: icon('<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>'), desc: 'News, trends and perspectives on technology.' },
 } as const;
+export const LANGS = {
+  en: { name: 'English', short: 'EN', locale: 'en_US' },
+  vi: { name: 'Tiếng Việt', short: 'VI', locale: 'vi_VN' },
+} as const;
+export type LangKey = keyof typeof LANGS;
+
 export type CategoryKey = keyof typeof CATEGORIES;
 
 export async function getPosts(): Promise<CollectionEntry<'blog'>[]> {

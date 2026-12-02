@@ -5,6 +5,7 @@ date: 2026-12-02
 category: sysadmin
 tags: [nginx, rate-limiting, sysadmin, security, performance]
 draft: false
+lang: vi
 ---
 
 Khi đưa một API hoặc website lên internet, hệ thống luôn đứng trước nguy cơ bị spam request, brute-force đăng nhập hoặc một client lỗi gửi hàng nghìn yêu cầu mỗi giây làm sập backend. **Rate Limiting** trong NGINX là lớp bảo vệ tuyến đầu cực nhẹ, giúp kiểm soát lưu lượng ngay tại reverse proxy trước khi request kịp chạm tới máy chủ ứng dụng hay cơ sở dữ liệu.

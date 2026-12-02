@@ -1,0 +1,22 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PostCard from '../../../components/PostCard.astro';
+import LangFilter from '../../../components/LangFilter.astro';
+import { LANGS, getPosts, type LangKey } from '../../../lib/site';
+export function getStaticPaths() {
+  return (Object.keys(LANGS) as LangKey[]).map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as LangKey;
+const all = await getPosts();
+const posts = all.filter((p) => p.data.lang === lang);
+const name = LANGS[lang].name;
+---
+<Base title={`Posts in ${name}`} description={`All posts written in ${name}: practical notes on Linux, observability, DevOps, data platforms, security and cryptography.`}>
+  <div class="container narrow">
+    <div class="page-title"><h1>~/blog</h1><p>{posts.length} {posts.length === 1 ? 'post' : 'posts'} in <span lang={lang}>{name}</span></p></div>
+    <LangFilter posts={all} active={lang} />
+    <div class="posts" style="margin-top:24px">
+      {posts.length ? posts.map((p) => <PostCard post={p} />) : <p>No posts in this language yet.</p>}
+    </div>
+  </div>
+</Base>

@@ -375,3 +375,16 @@ footer .container { display: flex; justify-content: center; text-align: center; 
 .comments { margin: 10px 0 64px; }
 .comments-note { margin: 0 0 16px; color: var(--ink-faint); font: 12.5px/1.6 var(--mono); }
 .comments .giscus, .comments .giscus-frame { width: 100%; border: 0; color-scheme: light dark; background: transparent; }
+
+/* language filter + badge */
+.lang-filter { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; }
+.lang-filter a { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 99px;
+  font: 600 13px var(--mono); color: var(--ink-dim); background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: .2s; }
+.lang-filter a b { font-weight: 600; font-size: 11.5px; color: var(--ink-faint); background: rgba(0, 255, 120, .08); border-radius: 99px; padding: 1px 8px; }
+.lang-filter a:hover { color: var(--accent); border-color: var(--accent); }
+.lang-filter a.on { color: #000; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 18px rgba(0, 255, 120, .35); }
+.lang-filter a.on b { color: #000; background: rgba(0, 0, 0, .14); }
+.lang-badge { font: 700 11px var(--mono); letter-spacing: .08em; color: var(--accent2); border: 1px solid rgba(34, 211, 238, .4);
+  background: rgba(34, 211, 238, .08); padding: 2px 8px; border-radius: 6px; transition: .2s; }
+.lang-badge:hover { color: #000; background: var(--accent2); border-color: var(--accent2); }

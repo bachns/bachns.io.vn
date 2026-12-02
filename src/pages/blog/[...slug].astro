@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Comments from '../../components/Comments.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
-import { CATEGORIES, fmtDate, getPosts, readingTime } from '../../lib/site';
+import { CATEGORIES, LANGS, fmtDate, getPosts, readingTime } from '../../lib/site';
 export async function getStaticPaths() {
   const posts = await getPosts();
   return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, newer: posts[i - 1], older: posts[i + 1] } }));
@@ -14,13 +14,14 @@ const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 const hasToc = toc.length >= 2;
 const c = CATEGORIES[post.data.category];
 ---
-<Base title={post.data.title} description={post.data.description} type="article">
+<Base title={post.data.title} description={post.data.description} type="article" lang={post.data.lang}>
   <div class="progress" id="progress"></div>
   <div class:list={['container', hasToc ? 'post-layout' : 'narrow']}>
     <div class="post-main">
       <header class="post-head">
         <div class="meta">
           <a class="badge" href={`/category/${post.data.category}/`}><Fragment set:html={c.icon} /> {c.name}</a>
+          <a class="lang-badge" href={`/blog/lang/${post.data.lang}/`} title={`More posts in ${LANGS[post.data.lang].name}`}>{LANGS[post.data.lang].short}</a>
           <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
           {post.data.updated && <span>updated {fmtDate(post.data.updated)}</span>}
           <span>{readingTime(post.body ?? '')} min read</span>

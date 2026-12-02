@@ -5,6 +5,7 @@ date: 2026-12-01
 category: cryptography
 tags: [cryptography, hash, sha256, hmac, security]
 draft: false
+lang: vi
 ---
 
 Thử chạy hai lệnh sau trên terminal Linux, chỉ khác nhau đúng một ký tự viết thường (`h`) và viết hoa (`H`):

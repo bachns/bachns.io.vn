@@ -1,12 +1,13 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { CATEGORIES, fmtDate, readingTime } from '../lib/site';
+import { CATEGORIES, LANGS, fmtDate, readingTime } from '../lib/site';
 const { post } = Astro.props as { post: CollectionEntry<'blog'> };
 const c = CATEGORIES[post.data.category];
 ---
-<article class="card">
+<article class="card" lang={post.data.lang}>
   <div class="meta">
     <a class="badge" href={`/category/${post.data.category}/`}><Fragment set:html={c.icon} /> {c.name}</a>
+    <a class="lang-badge" href={`/blog/lang/${post.data.lang}/`} title={`Posts in ${LANGS[post.data.lang].name}`} lang="en">{LANGS[post.data.lang].short}</a>
     <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
     <span>{readingTime(post.body ?? '')} min read</span>
   </div>

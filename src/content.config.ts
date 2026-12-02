@@ -11,6 +11,7 @@ const blog = defineCollection({
     category: z.enum(['sysadmin', 'linux', 'observability', 'devops', 'data', 'security', 'programming', 'cryptography', 'tech']),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    lang: z.enum(['en', 'vi']).default('en'),
   }),
 });
 
