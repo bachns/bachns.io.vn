@@ -1,6 +1,6 @@
 ---
 title: "MariaDB Administration Cheat Sheet"
-description: "Practical day-to-day commands for running MariaDB on Linux: installation, UTF-8 databases, least-privilege users, safe transactions, online backups, and 3-node Galera clusters."
+description: "Day-to-day MariaDB commands on Linux: installation, UTF-8 databases, least-privilege users, safe transactions, online backups and 3-node Galera clusters."
 date: 2026-11-18
 category: data
 tags: [mariadb, database, sql, galera, backup]

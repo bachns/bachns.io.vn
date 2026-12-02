@@ -1,6 +1,6 @@
 ---
 title: "Practical Vim Guide for Linux Administration"
-description: "Essential Vim motions, text objects, Visual Block editing, search and replace, tab indentation, and a clean server-ready .vimrc for editing config files over SSH."
+description: "Essential Vim motions, text objects, Visual Block editing, search and replace, indentation and a server-ready .vimrc for editing configs over SSH."
 date: 2026-11-27
 category: linux
 tags: [vim, linux, cli, sysadmin, tips]

@@ -1,6 +1,6 @@
 ---
 title: "Debezium CDC Operations Guide: MariaDB, MySQL, and MongoDB to Redpanda"
-description: "How to deploy Debezium Kafka Connect with Redpanda, configure MariaDB, MySQL, and MongoDB source connectors, and run essential REST API and rpk commands for daily CDC operations."
+description: "Deploy Debezium Kafka Connect with Redpanda, set up MariaDB, MySQL and MongoDB connectors, and run the REST API and rpk commands for daily CDC work."
 date: 2026-11-30
 category: data
 tags: [debezium, cdc, redpanda, kafka, mariadb, mongodb]
