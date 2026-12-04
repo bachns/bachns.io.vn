@@ -42,52 +42,101 @@ Trong 2 chiều, giải hai bài toán này chỉ mất vài giây. Khi số chi
 
 ## 3. ML-DSA hoạt động như thế nào?
 
-ML-DSA là một chữ ký kiểu **Schnorr** dùng kỹ thuật **Fiat-Shamir with Aborts**. Điểm khác biệt nằm ở vòng lặp ký: đôi khi chữ ký bị **huỷ bỏ** và người ký phải làm lại từ đầu.
+ML-DSA là chữ ký kiểu **Schnorr**. Ý tưởng gốc rất đơn giản: **chứng minh bạn biết một bí mật mà không nói ra bí mật đó**. Người ký "trộn" bí mật với một số ngẫu nhiên để che nó đi, rồi trả lời một câu thách. Khác với chữ ký thường, ML-DSA **đôi khi phải huỷ chữ ký rồi làm lại**; ta sẽ thấy vì sao ở mục 3.3.
 
 ### 3.1. Tạo khoá
 
-Người ký tạo ra:
+Người ký chuẩn bị:
 
 - **Ma trận công khai `A`**, sinh từ một hạt giống (seed) công khai.
-- Hai **vector bí mật `s₁` và `s₂`** với các hệ số rất nhỏ.
+- **Vector bí mật `s₁` và `s₂`** với các hệ số rất nhỏ (gần 0).
 - **Khoá công khai:** `t = A·s₁ + s₂`.
 
-Toàn bộ bí mật nằm ở `s₁`, `s₂` (thực chất được mở rộng từ một seed bí mật 32 byte). Việc tách `s₁`, `s₂` ra khỏi `t` chính là bài toán Module-LWE/SIS, và đó là việc kẻ tấn công phải làm nếu muốn giả mạo.
+Bí mật nằm ở `s₁`, `s₂`. Kẻ tấn công biết `A` và `t`, nhưng việc tách `s₁`, `s₂` ra khỏi `t` chính là bài toán lưới khó ở phần 2. Toàn bộ bảo mật dựa vào chỗ đó.
 
-### 3.2. Ký
+### 3.2. Ký: che bí mật rồi trả lời thách thức
 
-Người ký lặp lại các bước sau cho tới khi thu được một chữ ký hợp lệ:
+Khoá bí mật không bao giờ được gửi đi. Người ký làm ba việc:
 
-1. Chọn ngẫu nhiên vector `y`, rồi tính `w = A·y`.
-2. Lấy phần bit cao của `w`: `w₁ = HighBits(w)`.
-3. Tính thách thức `c = H(μ ‖ w₁)`, với `μ` là giá trị băm của thông điệp `M` gắn với khoá công khai.
-4. Tính phản hồi `z = y + c·s₁`.
-5. **Kiểm tra điều kiện huỷ:** nếu `z` vượt ngưỡng `‖z‖∞ ≥ γ₁ - β`, tức `z` đã để lộ dấu vết của `s₁`, thì **quay lại bước 1** với một `y` mới.
-6. Nếu `z` đạt chuẩn, tính thêm vector "gợi ý" `h` để người xác minh khôi phục lại bit cao. Chữ ký là bộ ba `(c, z, h)`.
+1. **Chọn số che `y`** (ngẫu nhiên) và công bố một phần kết quả `w = A·y`.
+2. **Nhận thách thức `c`**, sinh từ băm của thông điệp và `w`. Vì là băm, người ký không thể đoán trước `c`.
+3. **Trả lời `z = y + c·s₁`**.
 
-**Vì sao phải huỷ?** Nếu luôn xuất chữ ký, phân phối của `z` sẽ không đồng nhất mà lệch về phía `c·s₁`. Kẻ tấn công thu thập đủ nhiều chữ ký chỉ cần lấy trung bình là dần lộ ra `s₁`. Bằng cách chỉ giữ lại những `z` "trông ngẫu nhiên", phân phối chữ ký trở nên **độc lập hoàn toàn với khoá bí mật**. Kỹ thuật này gọi là *rejection sampling*.
+Sau đó người nhận chỉ cần `z` để tự kiểm tra, dù không hề biết `s₁`.
 
-Xác suất huỷ khá cao, khoảng **3 trong 4 lần thử bị huỷ**, nhưng mỗi lần thử rất rẻ nên tổng thời gian ký vẫn nhanh. Quan trọng hơn, kẻ tấn công **không thể biết** đã có bao nhiêu lần huỷ, nên số lần huỷ không tiết lộ gì về khoá bí mật.
+**Ví dụ nhỏ cho dễ hình dung.** Dùng số nhỏ để minh hoạ ý tưởng (ML-DSA thật làm việc với đa thức 256 hệ số và modulus `q = 8380417`). Giả sử bí mật `s = 3`, và khoá công khai `t = A·s = 5·3 = 15`.
 
-### 3.3. Xác minh
+**Ký thông điệp `M`:**
 
-Người xác minh không có khoá bí mật, nhưng vẫn tái tạo được phép tính của người ký nhờ một nhận xét then chốt. Xuất phát từ `z = y + c·s₁` và `t = A·s₁ + s₂`, ta có:
+1. Chọn số che `y = 4`.
+2. Tính `w = A·y = 5·4 = 20`.
+3. Giả sử hàm băm cho thách thức `c = H(M ‖ w) = 2`.
+4. Trả lời `z = y + c·s = 4 + 2·3 = 10`.
+5. Gửi đi `(c = 2, z = 10)`.
 
-```text
-A·z = A·(y + c·s₁) = A·y + c·(A·s₁) = w + c·(t - s₂)
-```
+**Xác minh (người nhận chỉ có `A = 5`, `t = 15`, `c = 2`, `z = 10`):**
 
-Vì `s₂` rất nhỏ, `A·z` gần bằng `w + c·t`. Người xác minh loại bỏ phần đã biết bằng cách trừ đi `c·t₁·2^d` (với `t₁` là bit cao của `t` và `d = 13`), rồi dùng `h` để sửa vài bit lệch, thu lại đúng `w₁`:
+1. Dựng lại `w' = A·z - c·t = 5·10 - 2·15 = 50 - 30 = 20`.
+2. Băm lại `c' = H(M ‖ w') = 2`.
+3. Vì `c' = c` nên chữ ký hợp lệ.
 
-```text
-w₁' = UseHint(h, A·z - c·t₁·2^d)
-```
-
-Sau đó họ tính lại thách thức và so sánh:
+Điểm mấu chốt nằm ở bước 1 của phần xác minh: người nhận **không biết `s = 3`**, vậy mà vẫn dựng lại đúng `w = 20`. Lý do là:
 
 ```text
-c' = H(μ ‖ w₁');  chấp nhận nếu c' = c  và  ‖z‖∞ < γ₁ - β
+A·z = A·(y + c·s) = A·y + c·(A·s) = w + c·t
 ```
+
+Nên chỉ cần trừ đi `c·t` là thu lại được `w`. Bí mật `s` đã biến mất khỏi phép tính, để lại một kết quả mà ai cũng kiểm tra được.
+
+### 3.3. Vì sao đôi khi phải huỷ bỏ
+
+Thử một số che khác: `y = 38`, thì `z = 38 + 2·3 = 44`, khá lớn. Vấn đề là `z = y + c·s`, nên nếu `z` quá lớn thì phần `c·s` đã "đẩy" `z` lên một cách rõ rệt. Kẻ tấn công thu nhiều chữ ký và nhìn vào phân phối của `z` sẽ dần suy ra `c·s`, từ đó lộ `s`.
+
+Cách chống: người ký đặt một **ngưỡng an toàn**. Nếu `z` vượt ngưỡng, chữ ký bị **huỷ** và người ký chọn `y` mới rồi làm lại. Nhờ vậy, mọi chữ ký phát ra đều "trông ngẫu nhiên" và không tiết lộ gì về `s`. Kỹ thuật này gọi là *rejection sampling*.
+
+Trong ML-DSA thật, khoảng **3 trong 4 lần thử bị huỷ**, nhưng mỗi lần thử rất rẻ nên tổng thời gian ký vẫn nhanh. Quan trọng hơn, kẻ tấn công **không thể biết** đã có bao nhiêu lần huỷ.
+
+### 3.4. Xác minh: công thức đầy đủ
+
+Trong thuật toán thật, `s₂` nhỏ nhưng khác 0, nên `A·z - c·t` chưa đúng bằng `w` mà lệch một chút. ML-DSA xử lý điều đó bằng cách tách `t` thành bit cao `t₁` và bit thấp, rồi dùng một vector "gợi ý" `h` để sửa vài bit lệch.
+
+**Tạo khoá:**
+
+```text
+t = A·s₁ + s₂;   tách t = t₁·2^d + t₀   (với d = 13)
+```
+
+**Ký (lặp tới khi hợp lệ):**
+
+```text
+1. y ngẫu nhiên;  w = A·y;  w₁ = HighBits(w)
+2. c = H(μ ‖ w₁),   với μ = H(H(pk) ‖ M)
+3. z = y + c·s₁
+4. nếu ‖z‖∞ ≥ γ₁ - β  thì huỷ, quay lại bước 1
+5. h = MakeHint(-c·t₀, w - c·s₂ + c·t₀)
+→ chữ ký  σ = (c, z, h)
+```
+
+**Xác minh:**
+
+```text
+1. nếu ‖z‖∞ ≥ γ₁ - β  thì từ chối
+2. w₁' = UseHint(h, A·z - c·t₁·2^d)
+3. c' = H(μ ‖ w₁')
+→ hợp lệ nếu  c' = c
+```
+
+Vì sao bước 2 của phần xác minh hoạt động: thay `z = y + c·s₁` và dùng `t = A·s₁ + s₂`, ta khai triển được
+
+```text
+A·z            = w + c·(A·s₁)          (vì w = A·y)
+A·s₁           = t - s₂
+⟹ A·z - c·t₁·2^d = w + c·(t - s₂) - c·t₁·2^d
+                 = w + c·(t₁·2^d + t₀) - c·s₂ - c·t₁·2^d
+                 = w - c·s₂ + c·t₀
+```
+
+Kết quả này bằng `w` cộng thêm một lượng rất nhỏ `(c·t₀ - c·s₂)`, nên các bit cao vẫn trùng với `w₁`. Vector `h` chỉ cần sửa vài vị trí lệch, sau đó so sánh `c'` với `c` là đủ để kết luận.
 
 Quá trình này **công khai và nhanh**, không cần chạm tới bất kỳ bí mật nào. Đó là lý do xác minh chữ ký số không đòi hỏi bạn phải tin tưởng người ký: chỉ cần tin vào toán học.
 
