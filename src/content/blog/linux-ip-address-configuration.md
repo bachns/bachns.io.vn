@@ -50,8 +50,9 @@ resolvectl status    # DNS đang dùng (Ubuntu Server)
 Kết quả `ip -br addr` có dạng:
 
 ```text
-lo      UNKNOWN   127.0.0.1/8 ::1/128
-ens5    UP        192.168.1.10/24 fe80::5054:ff:fe12:3456/64
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+ens160           UP             192.168.1.10/24 fe80::250:50f8:f3f3:3c4d/64
+docker0          DOWN           10.0.0.1/24 fe80::72:65f0:f2f2:1a2b/64
 ```
 
 Cột thứ ba là địa chỉ kèm **prefix**. Phần `/24` nghĩa là 24 bit đầu dùng cho mạng, còn lại là phần của máy. Với `192.168.1.10/24`, mạng là `192.168.1.0` và máy là `.10`.
@@ -147,31 +148,33 @@ sudo netplan apply                   # áp dụng thật
 > [!WARNING]
 > **Cẩn thận mất kết nối SSH.** Nếu bạn đang SSH vào máy chủ và đổi sang một địa chỉ IP khác, phiên SSH hiện tại sẽ đứt ngay khi áp dụng. Hãy dùng `netplan try`, hoặc chuẩn bị sẵn một đường vào khác (KVM, IPMI, console của nhà cung cấp) trước khi thao tác.
 
-## 4. RHEL: cấu hình qua NetworkManager (nmcli)
+## 4. RHEL: cấu hình qua nmcli
 
 Trên RHEL 8/9 NetworkManager quản lý toàn bộ mạng. Cách tương tác chuẩn là `nmcli`.
 
-**Phân biệt tên interface và tên connection profile.** Mỗi interface gắn với một "connection profile". Trên bản cài mới, tên profile thường là `ens5-prof` hoặc `Wired connection 1`, **không phải lúc nào cũng trùng tên card mạng** (`ens5`). Dùng sai tên, nmcli báo lỗi `unknown connection`. Luôn xem trước:
+**Phân biệt tên interface và tên connection profile.** Mỗi interface gắn với một "connection profile". Trên bản cài mới, tên profile thường là `ens5` hoặc `Wired connection 1`, **không phải lúc nào cũng trùng tên card mạng** (`ens5`). Dùng sai tên, nmcli báo lỗi `unknown connection`. Luôn xem trước:
 
 ```bash
-nmcli -f NAME,DEVICE con show
+nmcli con show
 ```
 
 ```text
-NAME           DEVICE
-ens5-prof    ens5
+NAME	UUID                     TYPE      DEVICE
+ens5	741fe838-7f82-3ffb-efc7  ethernet  ens5
+docker0	bc981101-6590-4eeb-e6d5  bridge    docker0
+lo	4bf19805-b9f8-426b-6e56  loopback  lo
 ```
 
-Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví dụ `"ens5-prof"`. Hãy thay bằng tên thật trên máy bạn.
+Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví dụ `"ens5"`. Hãy thay bằng tên thật trên máy bạn.
 
 ### 4.1. IP tĩnh
 
 ```bash
-sudo nmcli con mod "ens5-prof" ipv4.addresses 192.168.1.10/24
-sudo nmcli con mod "ens5-prof" ipv4.gateway 192.168.1.1
-sudo nmcli con mod "ens5-prof" ipv4.dns "8.8.8.8 1.1.1.1"
-sudo nmcli con mod "ens5-prof" ipv4.method manual
-sudo nmcli con up "ens5-prof"
+sudo nmcli con mod "ens5" ipv4.addresses 192.168.1.10/24
+sudo nmcli con mod "ens5" ipv4.gateway 192.168.1.1
+sudo nmcli con mod "ens5" ipv4.dns "8.8.8.8 1.1.1.1"
+sudo nmcli con mod "ens5" ipv4.method manual
+sudo nmcli con up "ens5"
 ```
 
 Giải thích từng thuộc tính:
@@ -180,20 +183,20 @@ Giải thích từng thuộc tính:
 - `ipv4.gateway`: gateway mặc định.
 - `ipv4.dns`: danh sách DNS, phân tách bằng dấu cách. Đây là phần **tùy chọn**, chỉ cần khi máy chủ phải phân giải tên miền để ra internet.
 - `ipv4.method manual`: chuyển sang chế độ gán tĩnh. Thiếu bước này thì mọi thiết lập trên bị DHCP ghi đè.
-- `nmcli con up "ens5-prof"`: nạp lại profile để thay đổi có hiệu lực.
+- `nmcli con up "ens5"`: nạp lại profile để thay đổi có hiệu lực.
 
 ### 4.2. DHCP
 
 ```bash
-sudo nmcli con mod "ens5-prof" ipv4.addresses "" ipv4.gateway "" ipv4.method auto
-sudo nmcli con up "ens5-prof"
+sudo nmcli con mod "ens5" ipv4.addresses "" ipv4.gateway "" ipv4.method auto
+sudo nmcli con up "ens5"
 ```
 
 Phải xóa cả `ipv4.addresses` và `ipv4.gateway` cũ, không chỉ đổi `ipv4.method auto`. Nếu bỏ qua bước xóa, NetworkManager sẽ **giữ lại địa chỉ tĩnh cũ song song** với địa chỉ mới cấp từ DHCP, khiến interface mang hai địa chỉ cùng lúc.
 
 ### 4.3. File keyfile
 
-`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `ens5-prof.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
+`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `ens5.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
 
 ### 4.4. Bản legacy ifcfg
 
@@ -224,7 +227,7 @@ sudo ip addr add 192.168.1.11/24 dev ens5
 Để vĩnh viễn, thêm vào cấu hình:
 
 - **netplan:** thêm dòng nữa vào danh sách `addresses` dưới `ens5`.
-- **nmcli:** `sudo nmcli con mod "ens5-prof" +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up "ens5-prof"`.
+- **nmcli:** `sudo nmcli con mod "ens5" +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up "ens5"`.
 
 ### 5.2. Gateway và route tĩnh
 
@@ -247,8 +250,8 @@ Vĩnh viễn bằng netplan, thêm một mục vào `routes`:
 Với nmcli:
 
 ```bash
-sudo nmcli con mod "ens5-prof" +ipv4.routes "10.20.0.0/16 192.168.1.254"
-sudo nmcli con up "ens5-prof"
+sudo nmcli con mod "ens5" +ipv4.routes "10.20.0.0/16 192.168.1.254"
+sudo nmcli con up "ens5"
 ```
 
 ### 5.3. DNS
@@ -256,29 +259,6 @@ sudo nmcli con up "ens5-prof"
 DNS là phần **tùy chọn**, chỉ cần khi máy chủ phải kết nối internet bằng tên miền. Trên Ubuntu Server, netplan ghi DNS vào systemd-resolved; kiểm tra bằng `resolvectl status`. File `/etc/resolv.conf` thường chỉ là một liên kết tới `systemd-resolved`, nên sửa trực tiếp file này sẽ bị ghi đè ở lần reboot sau.
 
 Trên RHEL, DNS do NetworkManager quản lý; xem lại bằng `nmcli dev show ens5 | grep DNS`.
-
-### 5.4. IPv6
-
-IPv6 thường không cần gán tay. Cơ chế tự động phổ biến nhất là **SLAAC** (Stateless Address Autoconfiguration), hoạt động dựa trên gói **Router Advertisement (RA)** do router trong mạng phát quảng bá. Bật nhận tự động bằng `accept-ra: true` (netplan) hoặc `ipv6.method auto` (nmcli).
-
-Muốn gán địa chỉ IPv6 tĩnh thì khai báo thêm cả gateway, vì IPv6 không có khái niệm `gateway` riêng mà dùng route mặc định:
-
-- **netplan:** thêm `2001:db8::10/64` vào `addresses`, và khai báo gateway IPv6 bằng một mục trong `routes`:
-
-```yaml
-      routes:
-        - to: default
-          via: 2001:db8::1
-```
-
-- **nmcli:**
-
-```bash
-sudo nmcli con mod "ens5-prof" ipv6.addresses 2001:db8::10/64
-sudo nmcli con mod "ens5-prof" ipv6.gateway 2001:db8::1
-sudo nmcli con mod "ens5-prof" ipv6.method manual
-sudo nmcli con up "ens5-prof"
-```
 
 ## 6. Kiểm tra và gỡ lỗi
 
