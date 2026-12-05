@@ -30,9 +30,9 @@ Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng k
 ```text
    interface ens5
      |
-     +-- Địa chỉ (address) : 192.168.1.10/24   danh tính của máy (bắt buộc)
-     +-- Gateway           : 192.168.1.1       cửa ra ngoài
-     +-- DNS               : 8.8.8.8           tra tên miền (tùy chọn, khi cần internet)
+     +-- Địa chỉ (address) : 192.168.1.10/24   địa chỉ ip của máy
+     +-- Gateway           : 192.168.1.1       địa chỉ gateway để đi ra ngoài
+     +-- DNS               : 8.8.8.8           địa chỉ máy chủ phân giải tên miền (tùy chọn)
      +-- Route tĩnh        : 10.20.0.0/16      đường đi riêng (tùy chọn)
 ```
 
@@ -194,9 +194,9 @@ sudo nmcli con up "ens5"
 
 Phải xóa cả `ipv4.addresses` và `ipv4.gateway` cũ, không chỉ đổi `ipv4.method auto`. Nếu bỏ qua bước xóa, NetworkManager sẽ **giữ lại địa chỉ tĩnh cũ song song** với địa chỉ mới cấp từ DHCP, khiến interface mang hai địa chỉ cùng lúc.
 
-### 4.3. File keyfile
+### 4.3. File nmconnection
 
-`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `ens5.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
+`nmcli` lưu mọi thứ vào một file `nmconnection` tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `ens5.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
 
 ### 4.4. Bản legacy ifcfg
 
@@ -210,9 +210,6 @@ GATEWAY=192.168.1.1
 DNS1=8.8.8.8
 ONBOOT=yes
 ```
-
-> [!NOTE]
-> Từ RHEL 9, gói `network-scripts` **không còn được cài mặc định**. Dạng ifcfg chỉ còn dùng cho các bản cũ; máy chủ mới nên dùng `nmcli`.
 
 ## 5. Các cấu hình phổ biến khác
 
