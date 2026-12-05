@@ -25,14 +25,14 @@ Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng k
 | RHEL 8/9, Rocky, Alma | NetworkManager | `/etc/NetworkManager/system-connections/` |
 | RHEL 7 và cũ hơn | ifcfg (legacy) | `/etc/sysconfig/network-scripts/` |
 
-**Ba thành phần cốt lõi, và một tùy chọn.** Một interface cần địa chỉ để có danh tính, gateway để ra ngoài mạng, và DNS để tra tên miền. Route tĩnh là **tùy chọn**, chỉ cần khi hệ thống có nhiều lớp mạng nội bộ:
+**Chỉ địa chỉ là bắt buộc.** Một interface cần địa chỉ để có danh tính. Gateway cần khi phải ra ngoài mạng nội bộ. DNS là **tùy chọn**, chỉ dùng khi cần kết nối internet bằng tên miền. Route tĩnh cũng là **tùy chọn**, chỉ cần khi hệ thống có nhiều lớp mạng nội bộ:
 
 ```text
    interface ens5
      |
      +-- Địa chỉ (address) : 192.168.1.10/24   danh tính của máy (bắt buộc)
-     +-- Gateway           : 192.168.1.1       cửa ra internet (cần để ra ngoài)
-     +-- DNS               : 8.8.8.8           tra tên miền (cần để phân giải tên)
+     +-- Gateway           : 192.168.1.1       cửa ra ngoài mạng (cần để ra internet)
+     +-- DNS               : 8.8.8.8           tra tên miền (tùy chọn, khi cần internet)
      +-- Route tĩnh        : 10.20.0.0/16      đường đi riêng (tùy chọn)
 ```
 
@@ -101,7 +101,6 @@ network:
           via: 192.168.1.1
       nameservers:
         addresses: [8.8.8.8, 1.1.1.1]
-        search: [noi-bo.example.com]
 ```
 
 Giải thích từng khóa:
@@ -112,7 +111,7 @@ Giải thích từng khóa:
 - `dhcp4: false`: tắt DHCP cho IPv4, vì ta gán địa chỉ thủ công.
 - `addresses`: danh sách địa chỉ IP kèm prefix, ví dụ `192.168.1.10/24`.
 - `routes`: khai báo đường đi. Mục `to: default` cùng `via: 192.168.1.1` chính là **gateway mặc định**.
-- `nameservers`: `addresses` là các máy chủ DNS, `search` là tên miền nội bộ được tự động nối thêm khi tra cứu.
+- `nameservers`: danh sách máy chủ DNS để tra tên miền khi ra internet. Đây là phần **tùy chọn**, có thể bỏ nếu máy chủ không cần kết nối internet bằng tên miền.
 
 > [!NOTE]
 > Trong netplan cũ có khóa `gateway4`. Khóa này đã bị đánh dấu **deprecated**; dùng `routes` với `to: default` như trên là cách thay thế chính thức.
@@ -171,7 +170,6 @@ Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví d�
 sudo nmcli con mod "System ens5" ipv4.addresses 192.168.1.10/24
 sudo nmcli con mod "System ens5" ipv4.gateway 192.168.1.1
 sudo nmcli con mod "System ens5" ipv4.dns "8.8.8.8 1.1.1.1"
-sudo nmcli con mod "System ens5" ipv4.dns-search noi-bo.example.com
 sudo nmcli con mod "System ens5" ipv4.method manual
 sudo nmcli con up "System ens5"
 ```
@@ -180,8 +178,7 @@ Giải thích từng thuộc tính:
 
 - `ipv4.addresses`: địa chỉ kèm prefix. Thêm địa chỉ nữa bằng dấu `+` ở đầu, ví dụ `+ipv4.addresses 192.168.1.11/24`.
 - `ipv4.gateway`: gateway mặc định.
-- `ipv4.dns`: danh sách DNS, phân tách bằng dấu cách.
-- `ipv4.dns-search`: tên miền nội bộ.
+- `ipv4.dns`: danh sách DNS, phân tách bằng dấu cách. Đây là phần **tùy chọn**, chỉ cần khi máy chủ phải phân giải tên miền để ra internet.
 - `ipv4.method manual`: chuyển sang chế độ gán tĩnh. Thiếu bước này thì mọi thiết lập trên bị DHCP ghi đè.
 - `nmcli con up "System ens5"`: nạp lại profile để thay đổi có hiệu lực.
 
@@ -254,9 +251,9 @@ sudo nmcli con mod "System ens5" +ipv4.routes "10.20.0.0/16 192.168.1.254"
 sudo nmcli con up "System ens5"
 ```
 
-### 5.3. DNS và search domain
+### 5.3. DNS
 
-Trên Ubuntu Server, netplan ghi DNS vào systemd-resolved. Kiểm tra bằng `resolvectl status`. File `/etc/resolv.conf` thường chỉ là một liên kết tới `systemd-resolved`, nên sửa trực tiếp file này sẽ bị ghi đè ở lần reboot sau.
+DNS là phần **tùy chọn**, chỉ cần khi máy chủ phải kết nối internet bằng tên miền. Trên Ubuntu Server, netplan ghi DNS vào systemd-resolved; kiểm tra bằng `resolvectl status`. File `/etc/resolv.conf` thường chỉ là một liên kết tới `systemd-resolved`, nên sửa trực tiếp file này sẽ bị ghi đè ở lần reboot sau.
 
 Trên RHEL, DNS do NetworkManager quản lý; xem lại bằng `nmcli dev show ens5 | grep DNS`.
 
@@ -303,7 +300,7 @@ Sau khi áp dụng, xác nhận lại bằng các lệnh ở mục 2. Bảng tra
 | Gán IP tĩnh | Sửa `addresses` trong YAML | `nmcli con mod <profile> ipv4.addresses ...` |
 | Dùng DHCP | `dhcp4: true` | Xóa addresses/gateway cũ rồi `ipv4.method auto` |
 | Đặt gateway | `routes: - to: default via:` | `ipv4.gateway` |
-| Đặt DNS | `nameservers.addresses` | `ipv4.dns` |
+| Đặt DNS (tùy chọn) | `nameservers.addresses` | `ipv4.dns` |
 | Áp dụng | `netplan try` (Enter là đủ) | `nmcli con up <profile>` |
 | Kiểm tra | `ip -br addr`, `ip route` | `ip -br addr`, `nmcli dev show` |
 
