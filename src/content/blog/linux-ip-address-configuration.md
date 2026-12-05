@@ -8,7 +8,7 @@ draft: false
 lang: vi
 ---
 
-Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng khác, việc đầu tiên cần làm là gán địa chỉ IP. Bài này hướng dẫn những cấu hình phổ biến nhất cho **IPv4**: IP tĩnh, DHCP, gateway, DNS, IP phụ và route tĩnh. Nội dung tập trung vào hai hệ thống chiếm phần lớn máy chủ thực tế: **Ubuntu Server** dùng netplan, và **RHEL** (cùng Rocky, Alma) dùng NetworkManager.
+Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng khác, việc đầu tiên cần làm là gán địa chỉ IP. Bài này hướng dẫn những cấu hình phổ biến nhất cho **IPv4**: IP tĩnh, DHCP, gateway, DNS, IP phụ và route tĩnh. Nội dung tập trung vào hai hệ thống chiếm phần lớn máy chủ thực tế: **Ubuntu Server** dùng netplan, và **RHEL** (Rocky Linux, Oracle Linux) dùng NetworkManager.
 
 ## 1. Ba điều cần nắm trước khi sửa
 
@@ -18,12 +18,12 @@ Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng k
 
 **Mỗi distro lưu cấu hình một nơi.** Tra nhanh theo bảng sau:
 
-| Distro | Công cụ chính | Nơi lưu cấu hình |
-|---|---|---|
-| Ubuntu Server 18.04+ | netplan (renderer systemd-networkd) | `/etc/netplan/*.yaml` |
-| Ubuntu Desktop | NetworkManager | `nmcli` |
+| Distro                | Công cụ chính  | Nơi lưu cấu hình                          |
+| --------------------- | -------------- | ----------------------------------------- |
+| Ubuntu Server 18.04+  | netplan        | `/etc/netplan/*.yaml`                     |
+| Ubuntu Desktop        | NetworkManager | `nmcli`                                   |
 | RHEL 8/9, Rocky, Alma | NetworkManager | `/etc/NetworkManager/system-connections/` |
-| RHEL 7 và cũ hơn | ifcfg (legacy) | `/etc/sysconfig/network-scripts/` |
+| RHEL 7 và cũ hơn      | ifcfg (legacy) | `/etc/sysconfig/network-scripts/`         |
 
 **Chỉ địa chỉ là bắt buộc.** Một interface cần địa chỉ để có danh tính. Gateway cần khi phải ra ngoài mạng nội bộ. DNS là **tùy chọn**, chỉ dùng khi cần kết nối internet bằng tên miền. Route tĩnh cũng là **tùy chọn**, chỉ cần khi hệ thống có nhiều lớp mạng nội bộ:
 
@@ -31,7 +31,7 @@ Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng k
    interface ens5
      |
      +-- Địa chỉ (address) : 192.168.1.10/24   danh tính của máy (bắt buộc)
-     +-- Gateway           : 192.168.1.1       cửa ra ngoài mạng (cần để ra internet)
+     +-- Gateway           : 192.168.1.1       cửa ra ngoài
      +-- DNS               : 8.8.8.8           tra tên miền (tùy chọn, khi cần internet)
      +-- Route tĩnh        : 10.20.0.0/16      đường đi riêng (tùy chọn)
 ```
@@ -151,7 +151,7 @@ sudo netplan apply                   # áp dụng thật
 
 Trên RHEL 8/9 (và Rocky, Alma), NetworkManager quản lý toàn bộ mạng. Cách tương tác chuẩn là `nmcli`.
 
-**Phân biệt tên interface và tên connection profile.** Mỗi interface gắn với một "connection profile". Trên bản cài mới, tên profile thường là `System ens5` hoặc `Wired connection 1`, **không phải lúc nào cũng trùng tên card mạng** (`ens5`). Dùng sai tên, nmcli báo lỗi `unknown connection`. Luôn xem trước:
+**Phân biệt tên interface và tên connection profile.** Mỗi interface gắn với một "connection profile". Trên bản cài mới, tên profile thường là `ens5-profile` hoặc `Wired connection 1`, **không phải lúc nào cũng trùng tên card mạng** (`ens5`). Dùng sai tên, nmcli báo lỗi `unknown connection`. Luôn xem trước:
 
 ```bash
 nmcli -f NAME,DEVICE con show
@@ -159,19 +159,19 @@ nmcli -f NAME,DEVICE con show
 
 ```text
 NAME           DEVICE
-System ens5    ens5
+ens5-profile    ens5
 ```
 
-Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví dụ `"System ens5"`. Hãy thay bằng tên thật trên máy bạn.
+Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví dụ `"ens5-profile"`. Hãy thay bằng tên thật trên máy bạn.
 
 ### 4.1. IP tĩnh
 
 ```bash
-sudo nmcli con mod "System ens5" ipv4.addresses 192.168.1.10/24
-sudo nmcli con mod "System ens5" ipv4.gateway 192.168.1.1
-sudo nmcli con mod "System ens5" ipv4.dns "8.8.8.8 1.1.1.1"
-sudo nmcli con mod "System ens5" ipv4.method manual
-sudo nmcli con up "System ens5"
+sudo nmcli con mod "ens5-profile" ipv4.addresses 192.168.1.10/24
+sudo nmcli con mod "ens5-profile" ipv4.gateway 192.168.1.1
+sudo nmcli con mod "ens5-profile" ipv4.dns "8.8.8.8 1.1.1.1"
+sudo nmcli con mod "ens5-profile" ipv4.method manual
+sudo nmcli con up "ens5-profile"
 ```
 
 Giải thích từng thuộc tính:
@@ -180,20 +180,20 @@ Giải thích từng thuộc tính:
 - `ipv4.gateway`: gateway mặc định.
 - `ipv4.dns`: danh sách DNS, phân tách bằng dấu cách. Đây là phần **tùy chọn**, chỉ cần khi máy chủ phải phân giải tên miền để ra internet.
 - `ipv4.method manual`: chuyển sang chế độ gán tĩnh. Thiếu bước này thì mọi thiết lập trên bị DHCP ghi đè.
-- `nmcli con up "System ens5"`: nạp lại profile để thay đổi có hiệu lực.
+- `nmcli con up "ens5-profile"`: nạp lại profile để thay đổi có hiệu lực.
 
 ### 4.2. DHCP
 
 ```bash
-sudo nmcli con mod "System ens5" ipv4.addresses "" ipv4.gateway "" ipv4.method auto
-sudo nmcli con up "System ens5"
+sudo nmcli con mod "ens5-profile" ipv4.addresses "" ipv4.gateway "" ipv4.method auto
+sudo nmcli con up "ens5-profile"
 ```
 
 Phải xóa cả `ipv4.addresses` và `ipv4.gateway` cũ, không chỉ đổi `ipv4.method auto`. Nếu bỏ qua bước xóa, NetworkManager sẽ **giữ lại địa chỉ tĩnh cũ song song** với địa chỉ mới cấp từ DHCP, khiến interface mang hai địa chỉ cùng lúc.
 
 ### 4.3. File keyfile
 
-`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `System ens5.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
+`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `ens5-profile.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
 
 ### 4.4. Bản legacy ifcfg
 
@@ -224,7 +224,7 @@ sudo ip addr add 192.168.1.11/24 dev ens5
 Để vĩnh viễn, thêm vào cấu hình:
 
 - **netplan:** thêm dòng nữa vào danh sách `addresses` dưới `ens5`.
-- **nmcli:** `sudo nmcli con mod "System ens5" +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up "System ens5"`.
+- **nmcli:** `sudo nmcli con mod "ens5-profile" +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up "ens5-profile"`.
 
 ### 5.2. Gateway và route tĩnh
 
@@ -247,8 +247,8 @@ Vĩnh viễn bằng netplan, thêm một mục vào `routes`:
 Với nmcli:
 
 ```bash
-sudo nmcli con mod "System ens5" +ipv4.routes "10.20.0.0/16 192.168.1.254"
-sudo nmcli con up "System ens5"
+sudo nmcli con mod "ens5-profile" +ipv4.routes "10.20.0.0/16 192.168.1.254"
+sudo nmcli con up "ens5-profile"
 ```
 
 ### 5.3. DNS
@@ -274,10 +274,10 @@ Muốn gán địa chỉ IPv6 tĩnh thì khai báo thêm cả gateway, vì IPv6 
 - **nmcli:**
 
 ```bash
-sudo nmcli con mod "System ens5" ipv6.addresses 2001:db8::10/64
-sudo nmcli con mod "System ens5" ipv6.gateway 2001:db8::1
-sudo nmcli con mod "System ens5" ipv6.method manual
-sudo nmcli con up "System ens5"
+sudo nmcli con mod "ens5-profile" ipv6.addresses 2001:db8::10/64
+sudo nmcli con mod "ens5-profile" ipv6.gateway 2001:db8::1
+sudo nmcli con mod "ens5-profile" ipv6.method manual
+sudo nmcli con up "ens5-profile"
 ```
 
 ## 6. Kiểm tra và gỡ lỗi
