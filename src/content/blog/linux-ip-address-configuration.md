@@ -25,15 +25,15 @@ Khi dựng một máy chủ mới hoặc chuyển máy chủ sang dải mạng k
 | RHEL 8/9, Rocky, Alma | NetworkManager | `/etc/NetworkManager/system-connections/` |
 | RHEL 7 và cũ hơn | ifcfg (legacy) | `/etc/sysconfig/network-scripts/` |
 
-**Cấu hình gồm bốn thành phần.** Một interface hoạt động đúng cần cả bốn, thiếu một cái là hỏng:
+**Ba thành phần cốt lõi, và một tùy chọn.** Một interface cần địa chỉ để có danh tính, gateway để ra ngoài mạng, và DNS để tra tên miền. Route tĩnh là **tùy chọn**, chỉ cần khi hệ thống có nhiều lớp mạng nội bộ:
 
 ```text
    interface ens5
      |
-     +-- Địa chỉ (address) : 192.168.1.10/24   danh tính của máy
-     +-- Gateway           : 192.168.1.1       cửa ra internet
-     +-- DNS               : 8.8.8.8           tra tên miền
-     +-- Route tĩnh        : 10.20.0.0/16      đường đi riêng
+     +-- Địa chỉ (address) : 192.168.1.10/24   danh tính của máy (bắt buộc)
+     +-- Gateway           : 192.168.1.1       cửa ra internet (cần để ra ngoài)
+     +-- DNS               : 8.8.8.8           tra tên miền (cần để phân giải tên)
+     +-- Route tĩnh        : 10.20.0.0/16      đường đi riêng (tùy chọn)
 ```
 
 ## 2. Kiểm tra hiện trạng trước khi sửa
@@ -71,6 +71,17 @@ Ubuntu Server dùng **netplan**: bạn viết một file YAML, netplan dịch n�
               v
      ens5: 192.168.1.10/24           <- interface thật sự hoạt động
 ```
+
+> [!IMPORTANT]
+> **Máy ảo trên cloud dùng cloud-init.** Nếu máy chủ là VPS hoặc VM do cloud-init quản lý (AWS, Proxmox, VMware, OpenStack), file cấu hình thường tên là `/etc/netplan/50-cloud-init.yaml` và **được cloud-init sinh lại mỗi lần khởi động**. Sửa trực tiếp file này mà không tắt quản lý mạng của cloud-init thì cấu hình sẽ bị **ghi đè về mặc định sau khi reboot**.
+
+Cách xử lý: tắt phần mạng của cloud-init trước khi sửa, bằng cách tạo file `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg` với nội dung:
+
+```yaml
+network: {config: disabled}
+```
+
+Kiểm tra `/etc/netplan/` bằng `ls` để biết chính xác tên file cần sửa.
 
 ### 3.1. IP tĩnh
 
@@ -131,22 +142,38 @@ sudo netplan apply                   # áp dụng thật
 
 `netplan try` là điểm mạnh của netplan khi làm việc từ xa: nếu cấu hình sai và bạn mất kết nối, nó tự động khôi phục trạng thái cũ sau 120 giây, trừ khi bạn gõ Enter để xác nhận giữ lại.
 
+> [!TIP]
+> Nếu bạn chạy `netplan try` rồi bấm Enter để xác nhận, cấu hình **đã được áp dụng**; không cần chạy lại `netplan apply`. Lệnh `netplan apply` chỉ dành cho trường hợp sửa file rồi áp dụng trực tiếp, không qua bước thử.
+
 > [!WARNING]
 > **Cẩn thận mất kết nối SSH.** Nếu bạn đang SSH vào máy chủ và đổi sang một địa chỉ IP khác, phiên SSH hiện tại sẽ đứt ngay khi áp dụng. Hãy dùng `netplan try`, hoặc chuẩn bị sẵn một đường vào khác (KVM, IPMI, console của nhà cung cấp) trước khi thao tác.
 
 ## 4. RHEL: cấu hình qua NetworkManager (nmcli)
 
-Trên RHEL 8/9 (và Rocky, Alma), NetworkManager quản lý toàn bộ mạng. Cách tương tác chuẩn là `nmcli`. Mỗi interface gắn với một "connection profile"; bạn sửa profile rồi bật lại.
+Trên RHEL 8/9 (và Rocky, Alma), NetworkManager quản lý toàn bộ mạng. Cách tương tác chuẩn là `nmcli`.
+
+**Phân biệt tên interface và tên connection profile.** Mỗi interface gắn với một "connection profile". Trên bản cài mới, tên profile thường là `System ens5` hoặc `Wired connection 1`, **không phải lúc nào cũng trùng tên card mạng** (`ens5`). Dùng sai tên, nmcli báo lỗi `unknown connection`. Luôn xem trước:
+
+```bash
+nmcli -f NAME,DEVICE con show
+```
+
+```text
+NAME           DEVICE
+System ens5    ens5
+```
+
+Mọi lệnh `nmcli con mod` dưới đây dùng tên ở cột **NAME**, ví dụ `"System ens5"`. Hãy thay bằng tên thật trên máy bạn.
 
 ### 4.1. IP tĩnh
 
 ```bash
-sudo nmcli con mod ens5 ipv4.addresses 192.168.1.10/24
-sudo nmcli con mod ens5 ipv4.gateway 192.168.1.1
-sudo nmcli con mod ens5 ipv4.dns "8.8.8.8 1.1.1.1"
-sudo nmcli con mod ens5 ipv4.dns-search noi-bo.example.com
-sudo nmcli con mod ens5 ipv4.method manual
-sudo nmcli con up ens5
+sudo nmcli con mod "System ens5" ipv4.addresses 192.168.1.10/24
+sudo nmcli con mod "System ens5" ipv4.gateway 192.168.1.1
+sudo nmcli con mod "System ens5" ipv4.dns "8.8.8.8 1.1.1.1"
+sudo nmcli con mod "System ens5" ipv4.dns-search noi-bo.example.com
+sudo nmcli con mod "System ens5" ipv4.method manual
+sudo nmcli con up "System ens5"
 ```
 
 Giải thích từng thuộc tính:
@@ -156,18 +183,20 @@ Giải thích từng thuộc tính:
 - `ipv4.dns`: danh sách DNS, phân tách bằng dấu cách.
 - `ipv4.dns-search`: tên miền nội bộ.
 - `ipv4.method manual`: chuyển sang chế độ gán tĩnh. Thiếu bước này thì mọi thiết lập trên bị DHCP ghi đè.
-- `nmcli con up ens5`: nạp lại profile để thay đổi có hiệu lực.
+- `nmcli con up "System ens5"`: nạp lại profile để thay đổi có hiệu lực.
 
 ### 4.2. DHCP
 
 ```bash
-sudo nmcli con mod ens5 ipv4.method auto
-sudo nmcli con up ens5
+sudo nmcli con mod "System ens5" ipv4.addresses "" ipv4.gateway "" ipv4.method auto
+sudo nmcli con up "System ens5"
 ```
+
+Phải xóa cả `ipv4.addresses` và `ipv4.gateway` cũ, không chỉ đổi `ipv4.method auto`. Nếu bỏ qua bước xóa, NetworkManager sẽ **giữ lại địa chỉ tĩnh cũ song song** với địa chỉ mới cấp từ DHCP, khiến interface mang hai địa chỉ cùng lúc.
 
 ### 4.3. File keyfile
 
-`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/ens5.nmconnection`. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
+`nmcli` lưu mọi thứ vào một file keyfile tại `/etc/NetworkManager/system-connections/`. Tên file thường khớp với tên profile (ví dụ `System ens5.nmconnection`), có thể khác tên interface. Bạn có thể sửa trực tiếp file này rồi chạy `sudo nmcli con reload`, nhưng cách qua `nmcli` an toàn hơn vì NetworkManager sẽ kiểm tra tính hợp lệ.
 
 ### 4.4. Bản legacy ifcfg
 
@@ -198,7 +227,7 @@ sudo ip addr add 192.168.1.11/24 dev ens5
 Để vĩnh viễn, thêm vào cấu hình:
 
 - **netplan:** thêm dòng nữa vào danh sách `addresses` dưới `ens5`.
-- **nmcli:** `sudo nmcli con mod ens5 +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up ens5`.
+- **nmcli:** `sudo nmcli con mod "System ens5" +ipv4.addresses 192.168.1.11/24` rồi `nmcli con up "System ens5"`.
 
 ### 5.2. Gateway và route tĩnh
 
@@ -221,8 +250,8 @@ Vĩnh viễn bằng netplan, thêm một mục vào `routes`:
 Với nmcli:
 
 ```bash
-sudo nmcli con mod ens5 +ipv4.routes "10.20.0.0/16 192.168.1.254"
-sudo nmcli con up ens5
+sudo nmcli con mod "System ens5" +ipv4.routes "10.20.0.0/16 192.168.1.254"
+sudo nmcli con up "System ens5"
 ```
 
 ### 5.3. DNS và search domain
@@ -233,35 +262,53 @@ Trên RHEL, DNS do NetworkManager quản lý; xem lại bằng `nmcli dev show e
 
 ### 5.4. IPv6
 
-Thêm một địa chỉ IPv6 tĩnh bằng cách khai báo kèm prefix:
+IPv6 thường không cần gán tay. Cơ chế tự động phổ biến nhất là **SLAAC** (Stateless Address Autoconfiguration), hoạt động dựa trên gói **Router Advertisement (RA)** do router trong mạng phát quảng bá. Bật nhận tự động bằng `accept-ra: true` (netplan) hoặc `ipv6.method auto` (nmcli).
 
-- **netplan:** thêm `2001:db8::10/64` vào danh sách `addresses`; bật nhận tự động bằng `dhcp6: true`.
-- **nmcli:** `sudo nmcli con mod ens5 ipv6.addresses 2001:db8::10/64` rồi đặt `ipv6.method manual` và `nmcli con up ens5`.
+Muốn gán địa chỉ IPv6 tĩnh thì khai báo thêm cả gateway, vì IPv6 không có khái niệm `gateway` riêng mà dùng route mặc định:
+
+- **netplan:** thêm `2001:db8::10/64` vào `addresses`, và khai báo gateway IPv6 bằng một mục trong `routes`:
+
+```yaml
+      routes:
+        - to: default
+          via: 2001:db8::1
+```
+
+- **nmcli:**
+
+```bash
+sudo nmcli con mod "System ens5" ipv6.addresses 2001:db8::10/64
+sudo nmcli con mod "System ens5" ipv6.gateway 2001:db8::1
+sudo nmcli con mod "System ens5" ipv6.method manual
+sudo nmcli con up "System ens5"
+```
 
 ## 6. Kiểm tra và gỡ lỗi
 
-Sau khi áp dụng, xác nhận lại bằng các lệnh ở mục 2. Bảng tra nhanh bốn lỗi thường gặp:
+Sau khi áp dụng, xác nhận lại bằng các lệnh ở mục 2. Bảng tra nhanh các lỗi thường gặp:
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách sửa |
 |---|---|---|
 | Không ping được máy cùng LAN | Sai prefix, ví dụ `/32` thay vì `/24` | Sửa lại phần sau dấu `/` |
 | Ra được LAN nhưng không vào internet | Thiếu gateway mặc định | Thêm `to: default` (netplan) hoặc `ipv4.gateway` (nmcli) |
 | `netplan apply` báo lỗi | Sai thụt lề YAML | YAML nhạy khoảng trắng, dùng dấu cách, không dùng Tab |
-| nmcli sửa xong vẫn như cũ | Quên nạp lại profile | Chạy `sudo nmcli con up ens5` |
+| nmcli sửa xong vẫn như cũ | Quên nạp lại profile | Chạy `sudo nmcli con up <ten-profile>` |
+| nmcli báo `unknown connection` | Dùng tên interface thay vì tên profile | Lấy tên đúng từ `nmcli -f NAME con show` |
+| Cấu hình netplan tự về mặc định sau reboot | cloud-init ghi đè | Tắt mạng của cloud-init (xem mục 3) |
 
 ## 7. Checklist nhanh
 
 | Muốn làm gì | Ubuntu Server (netplan) | RHEL (nmcli) |
 |---|---|---|
-| Gán IP tĩnh | Sửa `addresses` trong YAML | `nmcli con mod <if> ipv4.addresses ...` |
-| Dùng DHCP | `dhcp4: true` | `nmcli con mod <if> ipv4.method auto` |
+| Gán IP tĩnh | Sửa `addresses` trong YAML | `nmcli con mod <profile> ipv4.addresses ...` |
+| Dùng DHCP | `dhcp4: true` | Xóa addresses/gateway cũ rồi `ipv4.method auto` |
 | Đặt gateway | `routes: - to: default via:` | `ipv4.gateway` |
 | Đặt DNS | `nameservers.addresses` | `ipv4.dns` |
-| Áp dụng | `netplan try` rồi `netplan apply` | `nmcli con up <if>` |
+| Áp dụng | `netplan try` (Enter là đủ) | `nmcli con up <profile>` |
 | Kiểm tra | `ip -br addr`, `ip route` | `ip -br addr`, `nmcli dev show` |
 
 ## Kết luận
 
-Ubuntu Server cấu hình IP bằng netplan, viết trong `/etc/netplan/*.yaml` với các khóa `addresses`, `routes` và `nameservers`. RHEL cấu hình bằng `nmcli` với `ipv4.addresses`, `ipv4.gateway` và `ipv4.dns`. Dù dùng hệ nào, sau khi áp dụng hãy luôn kiểm tra lại bằng `ip -br addr` và `ip route`, và nhớ rằng thay đổi bằng lệnh `ip` chỉ có tác dụng tạm thời.
+Ubuntu Server cấu hình IP bằng netplan, viết trong `/etc/netplan/*.yaml` với các khóa `addresses`, `routes` và `nameservers`. RHEL cấu hình bằng `nmcli` với `ipv4.addresses`, `ipv4.gateway` và `ipv4.dns`, lưu ý dùng **tên profile** chứ không phải tên interface. Trên máy ảo cloud, nhớ xử lý cloud-init trước khi sửa netplan. Dù dùng hệ nào, sau khi áp dụng hãy luôn kiểm tra lại bằng `ip -br addr` và `ip route`, và nhớ rằng thay đổi bằng lệnh `ip` chỉ có tác dụng tạm thời.
 
 Các chủ đề nâng cao hơn như bond, bridge và VLAN sẽ được trình bày ở bài riêng.
