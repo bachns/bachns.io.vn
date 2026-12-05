@@ -1,7 +1,7 @@
 ---
 title: "Cấu hình địa chỉ IP trên máy chủ Linux: Ubuntu và RHEL"
 description: "Hướng dẫn ngắn gọn cách gán IP tĩnh, DHCP, gateway, DNS, IP phụ và route tĩnh trên Ubuntu Server (netplan) và RHEL (NetworkManager), kèm giải thích từng cấu hình."
-date: 2026-12-04
+date: 2026-03-15
 category: linux
 tags: [linux, networking, netplan, networkmanager, nmcli, ubuntu, rhel, sysadmin]
 draft: false
